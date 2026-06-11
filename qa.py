@@ -30,6 +30,23 @@ _cache: LLMCache | None = None
 _settings: dict = {}
 
 
+def initialize_runtime(settings: dict | None = None) -> None:
+    global _llm, _cache, _settings
+
+    _settings = settings or load_settings()
+
+    log.info("Loading BM25 index...")
+    reload_cache()
+
+    log.info("Initializing LLM...")
+    _llm = _init_llm(_settings)
+    if _llm is None:
+        log.warning("No LLM API key found. Running in rules-only mode (no LLM fallback).")
+
+    cache_path = _settings.get("cache_path", "data/llm_cache.json")
+    _cache = LLMCache(cache_path)
+
+
 def _init_llm(settings: dict) -> LLMRouter:
     primary_cfg = settings.get("llm_primary", {})
     fallback_cfg = settings.get("llm_fallback", {})
@@ -75,6 +92,10 @@ def normalize_query(q: str) -> str:
 def detect_encoding(path: str) -> str:
     with open(path, "rb") as f:
         raw = f.read()
+    return detect_encoding_bytes(raw)
+
+
+def detect_encoding_bytes(raw: bytes) -> str:
     for enc in ("utf-8-sig", "utf-8", "big5", "cp950", "gb2312", "latin-1"):
         try:
             raw.decode(enc)
@@ -88,6 +109,14 @@ def read_csv_column_a(path: str) -> list[str]:
     enc = detect_encoding(path)
     with open(path, "r", encoding=enc, newline="") as f:
         return [row[0] for row in csv.reader(f) if row and row[0].strip()]
+
+
+def read_csv_column_a_bytes(raw: bytes) -> list[str]:
+    enc = detect_encoding_bytes(raw)
+    if raw.startswith(b"\xef\xbb\xbf"):
+        raw = raw[3:]
+    text = raw.decode(enc, errors="replace")
+    return [row[0] for row in csv.reader(text.splitlines()) if row and row[0].strip()]
 
 
 def write_csv(path: str, pairs: list[tuple[str, str]]) -> None:
@@ -125,32 +154,19 @@ def answer_pipeline(question: str) -> tuple[str, str]:
     return ans, layer
 
 
-def main():
-    global _llm, _cache, _settings
+def run_questions(
+    questions: list[str],
+    workers: int | None = None,
+    settings: dict | None = None,
+    initialize: bool = True,
+) -> tuple[list[tuple[str, str]], dict[str, int], float]:
+    if initialize:
+        initialize_runtime(settings)
+    elif settings is not None:
+        global _settings
+        _settings = settings
 
-    parser = argparse.ArgumentParser(description="Batch QA: CSV -> CSV")
-    parser.add_argument("--input", required=True, help="Input CSV path")
-    parser.add_argument("--output", required=True, help="Output CSV path")
-    parser.add_argument("--workers", type=int, default=None, help="Thread pool workers")
-    args = parser.parse_args()
-
-    _settings = load_settings()
-    workers = args.workers or _settings.get("workers", 4)
-
-    log.info("Loading BM25 index...")
-    reload_cache()
-
-    log.info("Initializing LLM...")
-    _llm = _init_llm(_settings)
-    if _llm is None:
-        log.warning("No LLM API key found. Running in rules-only mode (no LLM fallback).")
-
-    cache_path = _settings.get("cache_path", "data/llm_cache.json")
-    _cache = LLMCache(cache_path)
-
-    questions = read_csv_column_a(args.input)
-    log.info(f"Loaded {len(questions)} questions from {args.input}")
-
+    runtime_workers = workers or _settings.get("workers", 4)
     started = time.perf_counter()
     layer_counts: dict[str, int] = {}
 
@@ -166,7 +182,7 @@ def main():
             log.info(f"[{done_count}/{total}] ({layer}) {q[:40]} → {ans[:60]}")
         return q, ans, layer
 
-    with ThreadPoolExecutor(max_workers=workers) as pool:
+    with ThreadPoolExecutor(max_workers=runtime_workers) as pool:
         results = list(pool.map(process, questions))
 
     pairs = []
@@ -175,6 +191,23 @@ def main():
         layer_counts[layer] = layer_counts.get(layer, 0) + 1
 
     elapsed = time.perf_counter() - started
+    return pairs, layer_counts, elapsed
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Batch QA: CSV -> CSV")
+    parser.add_argument("--input", required=True, help="Input CSV path")
+    parser.add_argument("--output", required=True, help="Output CSV path")
+    parser.add_argument("--workers", type=int, default=None, help="Thread pool workers")
+    args = parser.parse_args()
+
+    settings = load_settings()
+    workers = args.workers or settings.get("workers", 4)
+
+    questions = read_csv_column_a(args.input)
+    log.info(f"Loaded {len(questions)} questions from {args.input}")
+
+    pairs, layer_counts, elapsed = run_questions(questions, workers=workers, settings=settings)
     write_csv(args.output, pairs)
 
     log.info(f"[done] {len(pairs)} questions / {elapsed:.2f}s / {elapsed/max(len(pairs),1)*1000:.1f}ms per question")

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NLP QA CSV 工具</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="shell">
+    <section class="hero">
+      <div>
+        <p class="eyebrow">Static CSV QA</p>
+        <h1>上傳 CSV，下載 result.csv</h1>
+        <p class="lede">這是一個可直接放到 GitHub Pages 的展示版頁面：有後端時會跑完整流程，沒有後端時會自動產生 demo 版 result.csv。</p>
+      </div>
+      <div class="hero-card">
+        <div class="hero-stat">
+          <span>輸入</span>
+          <strong>單欄 CSV</strong>
+        </div>
+        <div class="hero-stat">
+          <span>輸出</span>
+          <strong>result.csv</strong>
+        </div>
+        <div class="hero-stat">
+          <span>模式</span>
+          <strong>GitHub Pages + 本機</strong>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid">
+      <article class="panel upload-panel">
+        <div class="panel-head">
+          <h2>1. 選擇檔案</h2>
+          <p>支援拖曳或點擊選擇 `.csv`。</p>
+        </div>
+
+        <label class="dropzone" id="dropzone" for="fileInput">
+          <input id="fileInput" type="file" accept=".csv,text/csv" hidden />
+          <div class="dropzone-icon">CSV</div>
+          <div>
+            <strong>拖曳 CSV 到這裡</strong>
+            <p id="fileHint">或點擊選擇檔案</p>
+          </div>
+        </label>
+
+        <button id="runBtn" class="primary" disabled>產生 result.csv</button>
+      </article>
+
+      <article class="panel output-panel">
+        <div class="panel-head">
+          <h2>2. 狀態與下載</h2>
+          <p>會先嘗試連到本機後端；若不可用，則改用瀏覽器內建的展示版輸出。</p>
+        </div>
+
+        <div class="status-box" id="statusBox">
+          <span class="status-dot"></span>
+          <div>
+            <strong id="statusTitle">等待上傳檔案</strong>
+            <p id="statusText">請先選擇一個 CSV 檔案。</p>
+          </div>
+        </div>
+
+        <div class="result-card">
+          <div>
+            <span class="muted">輸入檔名</span>
+            <strong id="selectedFileName">尚未選擇</strong>
+          </div>
+          <div>
+            <span class="muted">預估列數</span>
+            <strong id="selectedFileMeta">-</strong>
+          </div>
+        </div>
+
+        <a id="downloadLink" class="download hidden" href="#" download="result.csv">下載 result.csv</a>
+      </article>
+    </section>
+
+    <section class="panel note-panel">
+      <h2>部署說明</h2>
+      <ol>
+        <li>這個頁面可以直接放到 GitHub Pages，因為前端已經是純靜態。</li>
+        <li>如果你在本機啟動後端，頁面會自動使用完整 QA 流程。</li>
+        <li>如果沒有後端，會自動產生展示用的 result.csv。</li>
+      </ol>
+      <p>GitHub Pages 本身不能執行 Python 後端，所以完整問答需要另外部署 API；這個前端已經能單獨呈現與下載 demo 檔案。</p>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
