@@ -104,19 +104,19 @@ python build_corpus.py --corpus ./corpus
 python qa.py --input input/questions.csv --output output/answers.csv --workers 4
 ```
 
-#### 5. 本地靜態網頁測試
+#### 5. 網頁介面（推薦）
 
-如果你想用瀏覽器上傳自己的 CSV，並直接下載 `result.csv`，可以啟動本地 Web UI：
+如果你想用瀏覽器上傳 CSV 並下載結果，可以啟動 Streamlit 應用：
 
 ```bash
-python web_server.py
+streamlit run app_streamlit.py
 ```
 
-或直接雙擊 `run_web.bat`。
+或直接雙擊 `run_streamlit.bat`。
 
-打開 `http://127.0.0.1:8000` 後，上傳 CSV 並按下處理按鈕即可。
+打開瀏覽器到 `http://localhost:8501` 即可使用完全動態的網頁介面。
 
-注意：GitHub Pages 只能放靜態前端，真正的問答處理仍需要像這個本地伺服器一樣的後端。前端頁面已獨立放在 `web/` 目錄，之後若要正式部署到 GitHub Pages，可以保留這份靜態頁面，再把 API 接到其他可運作的服務。
+注意：GitHub Pages 只能放靜態檔案。若要部署到網路，請使用 Streamlit Cloud 或自有伺服器。
 
 ## 設定說明
 
@@ -139,159 +139,178 @@ python web_server.py
 - **快取**：LLM 回應以 SHA-256 hash 快取，避免重複 API 呼叫
 - **評分標準**：80% 答案正確性 + 20% 效率/簡潔度
 
-## 網頁前端集成
+## 網頁介面 (Streamlit)
+
+本專案提供 Streamlit 應用，提供完全動態和互動式的網頁介面。
 
 ### 新增檔案
 
-本專案已新增純靜態網頁功能，可直接放到 GitHub Pages 使用：
-
 ```
-├── web/                     # 靜態前端
-│   ├── index.html          # 主頁面（可直接放到 GitHub Pages）
-│   ├── styles.css          # 樣式表
-│   └── app.js              # 前端邏輯（自動降級為 demo 版）
-├── web_server.py           # 本地 Python 伺服器（可選）
-└── run_web.bat             # Windows 快速啟動腳本
+├── app_streamlit.py        # Streamlit 應用程式（主程式）
+└── run_streamlit.bat       # Windows 快速啟動腳本
 ```
 
-### 本地測試 (localhost)
+### 快速啟動
 
-如果要在本機測試完整 QA 流程並透過網頁操作：
-
-#### 方法一：雙擊 `run_web.bat`
+#### 方法一：雙擊 `run_streamlit.bat`（推薦）
 
 ```bash
-雙擊 run_web.bat
-# 自動啟動 venv、安裝套件、初始化 BM25、啟動伺服器
-# 打開 http://127.0.0.1:8000 即可使用
+雙擊 run_streamlit.bat
+# 自動啟動 venv、安裝套件、初始化 BM25、啟動 Streamlit
+# 瀏覽器自動開啟 http://localhost:8501
 ```
 
 #### 方法二：命令列啟動
 
 ```bash
-python web_server.py
-# 啟動後打開瀏覽器到 http://127.0.0.1:8000
+python -m venv venv
+venv\Scripts\activate        # Windows CMD
+# source venv/bin/activate   # Linux/macOS
+
+pip install -r requirements.txt
+streamlit run app_streamlit.py
 ```
 
-本機伺服器會：
-- 載入 BM25 索引與 LLM 連線池
-- 接收前端上傳的 CSV
-- 呼叫 `qa.py` 的 `run_questions()` 函式產生完整答案
-- 回傳下載檔案
+### 功能特色
 
-### GitHub Pages 部署
+✅ **完全動態介面**
+- 實時檔案上傳預覽（檔案大小、行數預估）
+- 拖曳或點擊選擇 CSV 檔案
+- 實況處理進度條
 
-網頁已設計成可直接放到 GitHub Pages。即使沒有後端，前端也會自動降級為展示版本。
+✅ **完整 QA 流程**
+- 使用本機 BM25 索引
+- 連接 LLM API（Groq + Gemini 備援）
+- 自動快取避免重複呼叫
 
-#### 步驟 1：複製靜態頁面
+✅ **結果管理**
+- 表格預覽（可滾動）
+- 統計資訊（總問題數、已回答、未回答）
+- CSV 下載（UTF-8 BOM 格式）
 
-將 `web/` 資料夾複製到你的 GitHub 倉庫的 `docs/` 目錄下：
+✅ **設定面板**
+- 調整並行處理器數量（1-8）
+- 查看當前設定（chunk_size、top_k 等）
 
-```bash
-mkdir docs
-cp web/* docs/
-```
+### 介面說明
 
-#### 步驟 2：啟用 GitHub Pages
+**上傳區域**
+- 支援拖曳或點擊選擇 CSV 檔案
+- 顯示檔案大小和預估問題行數
+- 預覽前 5 個問題
 
-1. 進入 Repository Settings → Pages
-2. 選擇 "Deploy from a branch"
-3. 選擇 branch: `main`，目錄: `/ (root)` 或 `/docs`（根據上一步選擇）
-4. 點擊 Save
+**處理選項**
+- **並行處理器**：滑桿調整 1-8 個線程
+- **開始處理**：綠色按鈕，開啟完整 QA 流程
+- **清除**：重置所有輸入和結果
 
-#### 步驟 3：訪問頁面
+**進度顯示**
+- 進度條：0-100%
+- 狀態文字：實況更新
+- 完成後顯示已處理的問題數
 
-GitHub Pages 會在幾分鐘內發佈你的頁面，網址通常是：
-```
-https://你的username.github.io/倉庫名稱/
-```
+**結果卡**
+- 表格預覽（可滾動左右查看全部欄位）
+- 統計指標（3 列）
+- 下載按鈕：產生 result.csv
 
-若是個人倉庫名為 `NLP-Final-Project-latest`，則網址為：
-```
-https://你的username.github.io/NLP-Final-Project-latest/
-```
-
-### 頁面功能說明
-
-#### GitHub Pages 模式（無後端）
-
-- ✅ 支援拖曳或選擇 CSV 檔案
-- ✅ 預覽檔案行數與檔案大小
-- ✅ 產生「展示版」result.csv（內容為示例說明）
-- ❌ 無法執行真實 QA 邏輯（需要 Python 後端）
-
-#### 本機模式（有後端）
-
-- ✅ 支援拖曳或選擇 CSV 檔案
-- ✅ 預覽檔案行數與檔案大小
-- ✅ 連接本機伺服器執行完整 QA 流程
-- ✅ 產生真實 result.csv（包含實際答案和檢索層資訊）
-- ✅ 自動回退：若伺服器不可用，自動產生展示版 CSV
-
-### 如何修改其他部分程式而不影響網頁
+### 修改程式而無須改動介面
 
 #### 修改 QA 邏輯
 
-如果要修改問答流程（如 `answerer.py`、`retriever.py` 等），只需要修改對應的 Python 檔案，**不需要**改網頁代碼。
+編輯 `answerer.py`、`retriever.py` 等，然後重啟 Streamlit：
 
-前端透過 `/api/process` 端點呼叫後端，而 `web_server.py` 會自動使用最新的 `qa.py` 邏輯。
+```bash
+streamlit run app_streamlit.py
+```
 
-#### 修改 BM25 索引或快取
+Streamlit 會自動重新載入最新的邏輯。
 
-如果要重新建立 BM25 索引或調整快取設定：
+#### 修改 BM25 索引
 
 ```bash
 python build_corpus.py --corpus ./corpus
 ```
 
-網頁本身無須修改。下次啟動 `web_server.py` 時會自動載入新的索引。
+重啟 Streamlit 時，新索引會自動載入。
 
 #### 修改 settings.json
 
-`settings.json` 中的所有設定（`chunk_size`、`top_k`、`answer_max_chars` 等）會自動被網頁和命令列版本共用，無須在前端特別修改。
+直接編輯 `settings.json`，重啟 Streamlit 後生效：
 
-#### 修改前端顯示
-
-如要修改網頁外觀、文案或功能：
-
-- **HTML 結構**：編輯 `web/index.html`
-- **樣式**：編輯 `web/styles.css`
-- **JavaScript 邏輯**：編輯 `web/app.js`
-
-修改後在本機重新整理瀏覽器即可看到效果；若要推到 GitHub Pages，只需 `git push` 即可自動發佈。
-
-### 後端 API 規格
-
-若要在其他平台（如 Vercel、Heroku、AWS Lambda）部署完整後端，可以參考 `web_server.py` 的 `/api/process` 端點實作：
-
+```json
+{
+  "chunk_size": 300,
+  "top_k": 5,
+  "answer_max_chars": 200,
+  "max_workers": 4
+}
 ```
-POST /api/process
 
-Form Data:
-  input_csv: (multipart file, CSV format)
-  
-Response:
-  Content-Type: text/csv
-  Content-Disposition: attachment; filename="result.csv"
-  
-  Body: UTF-8 BOM + CSV format
-    - 第一欄：問題
-    - 第二欄：答案
-    - （可選）第三欄：檢索層資訊
+#### 修改 Streamlit 介面
+
+編輯 `app_streamlit.py`：
+- **修改文案**：編輯 `st.title()`, `st.subheader()` 等
+- **調整佈局**：改 `st.columns()`、`st.expander()` 等
+- **新增功能**：參考 [Streamlit 文檔](https://docs.streamlit.io/)
+
+改動後重啟 Streamlit 或按 `R` 鍵重新執行。
+
+### 進階部署
+
+#### 在本機持續運行
+
+```bash
+# 後台運行（Windows PowerShell）
+Start-Process powershell -ArgumentList "streamlit run app_streamlit.py"
+
+# 或使用 nohup（Linux/macOS）
+nohup streamlit run app_streamlit.py &
+```
+
+#### 部署到 Streamlit Cloud（免費）
+
+1. 上傳到 GitHub
+2. 進入 [streamlit.io/cloud](https://streamlit.io/cloud)
+3. 連接 GitHub 倉庫
+4. 選擇分支和檔案 (`app_streamlit.py`)
+5. 點擊 Deploy
+
+注意：Streamlit Cloud 執行需要 API 金鑰，請在設定中新增 Secret：
+- `GROQ_API_KEY`
+- `GEMINI_API_KEY`
+
+#### 部署到 Heroku/Railway/自有伺服器
+
+```bash
+# 建立 Procfile
+echo "web: streamlit run app_streamlit.py --server.port=\$PORT --server.address=0.0.0.0" > Procfile
+
+# 或使用 Railway 一鍵部署
 ```
 
 ### 常見問題
 
-**Q: 為什麼 GitHub Pages 版本沒有真正的答案？**  
-A: GitHub Pages 只能放靜態檔案，無法執行 Python。如要完整功能，需要部署 API 後端到 Vercel/Heroku/自有伺服器。
+**Q: Streamlit 頁面要多久重新整理一次？**  
+A: Streamlit 每次執行時會完全重新運行腳本。如要保持狀態，使用 `st.session_state`（已在 `app_streamlit.py` 中使用）。
 
-**Q: 本機版本要多久啟動一次？**  
-A: 只要啟動一次 `web_server.py`，就可以重複上傳多個 CSV 而無須重新啟動。BM25 和 LLM 會在背景保持連線。
+**Q: 如何加快處理速度？**  
+A: 
+- 增加 **並行處理器**（滑桿）
+- 若需要即時回應，改小 `chunk_size` 或 `top_k`
+- 確保 API 金鑰有效且無速率限制
 
-**Q: 如何關閉本機伺服器？**  
+**Q: 如何關閉 Streamlit？**  
 A: 在終端按 `Ctrl+C` 或關閉終端視窗即可。
 
-**Q: 如何在 GitHub Pages 上實現真實 QA？**  
-A: 有兩個方向：
-- 方向 1：部署 Python 後端（Heroku/Railway/自有伺服器），改 `web/app.js` 中的 `/api/process` 為後端 URL
-- 方向 2：使用 WebAssembly 或 WASM 版本的模型（目前不適用於此專案）
+**Q: 能否將 Streamlit 頁面靜態化到 GitHub Pages？**  
+A: 不行。Streamlit 需要 Python 伺服器。若需靜態頁面，請使用舊的 `web/` 目錄（HTML/CSS/JS）搭配 Python 後端。
+
+**Q: 為什麼第一次執行很慢？**  
+A: 首次初始化需要：
+- 建立虛擬環境
+- 安裝套件（15-30 秒）
+- 載入 BM25 索引（5-10 秒）
+- 連接 LLM API（5 秒）
+
+後續執行會快很多（直接使用快取索引）。
